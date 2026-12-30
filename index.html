@@ -6,6 +6,9 @@
   <title>Payton, Avery &amp; Braylen Money Tracker</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Firebase Compat SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
     body {
@@ -19,13 +22,19 @@
 
   <!-- Top Navigation Header -->
   <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
       <div class="flex items-center gap-2.5">
         <div class="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center shadow-sm">
           <i data-lucide="wallet" class="w-5 h-5"></i>
         </div>
         <div>
-          <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 leading-tight">Money Tracker</h1>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 leading-tight">Money Tracker</h1>
+            <span id="syncBadge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+              <span id="syncDot" class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
+              <span id="syncText">Connecting...</span>
+            </span>
+          </div>
           <p class="text-[11px] text-slate-500 font-medium hidden sm:block">Payton, Avery &amp; Braylen Ledger</p>
         </div>
       </div>
@@ -35,7 +44,7 @@
         <div class="relative" id="exportDropdownContainer">
           <button id="exportMenuBtn" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-semibold text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition shadow-sm">
             <i data-lucide="sheet" class="w-4 h-4 text-emerald-600"></i>
-            <span>Spreadsheet</span>
+            <span class="hidden sm:inline">Spreadsheet</span>
             <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-400"></i>
           </button>
           <div id="exportMenu" class="hidden absolute right-0 mt-2 w-56 bg-white border border-slate-200 rounded-xl shadow-lg py-1.5 z-40">
@@ -146,8 +155,8 @@
           </div>
 
           <div class="mt-4 flex items-baseline justify-between gap-2">
-            <div class="text-3xl font-extrabold tracking-tight text-slate-900 tabular-nums" id="avery-balance">$364.00</div>
-            <div class="text-[11px] font-medium text-slate-500 tabular-nums" id="avery-starting">Start: $364.00</div>
+            <div class="text-3xl font-extrabold tracking-tight text-slate-900 tabular-nums" id="avery-balance">$385.00</div>
+            <div class="text-[11px] font-medium text-slate-500 tabular-nums" id="avery-starting">Start: $385.00</div>
           </div>
 
           <div class="mt-3.5 grid grid-cols-2 gap-2.5 text-xs">
@@ -242,7 +251,7 @@
       <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h3 class="text-base font-bold text-slate-900">Transaction Ledger</h3>
-          <p class="text-xs text-slate-500 mt-0.5">Running balances start from each kid's opening balance and update automatically.</p>
+          <p class="text-xs text-slate-500 mt-0.5">Running balances start from each kid's opening balance and sync automatically.</p>
         </div>
 
         <!-- Filters -->
@@ -297,7 +306,7 @@
   </main>
 
   <footer class="max-w-6xl w-full mx-auto px-4 sm:px-6 pb-8 text-center text-xs text-slate-400">
-    Data is automatically saved in your browser's local storage. Use the <strong>Spreadsheet</strong> button anytime to back up a CSV copy.
+    Synced via Firebase Firestore (<span class="font-mono">kids_money_transactions</span>) with local offline backup. Use <strong>Spreadsheet</strong> anytime to export a CSV.
   </footer>
 
   <!-- Add / Edit Transaction Modal -->
@@ -380,38 +389,103 @@
 
   <script>
     const STORAGE_KEY = 'payton_avery_money_tracker_v1';
+    const COLLECTION_NAME = 'kids_money_transactions';
     const KIDS = ['Payton', 'Avery', 'Braylen'];
 
     // Opening balances (not counted as "Earned")
     const STARTING_BALANCES = {
       Payton: 485,
-      Avery: 364,
+      Avery: 385,
       Braylen: 9
     };
 
     const EARN_CATEGORIES = ['Allowance', 'Chores', 'Gift / Holiday', 'Babysitting / Job', 'Reward', 'Other'];
     const SPEND_CATEGORIES = ['Toys / Games', 'Clothes', 'Treats / Food', 'Outing / Fun', 'Gift for Someone', 'Savings Transfer', 'Other'];
 
+    // Firebase Config (movie-portal-d0737)
+    const firebaseConfig = {
+      apiKey: "AIzaSyDiSwuPS6d6h6xkqZKTNCV30j--eqPwmHc",
+      authDomain: "movie-portal-d0737.firebaseapp.com",
+      projectId: "movie-portal-d0737",
+      storageBucket: "movie-portal-d0737.firebasestorage.app",
+      messagingSenderId: "572039151592",
+      appId: "1:572039151592:web:e05a8f2cbed8a89557ee5d"
+    };
+
+    let db = null;
+    let firebaseReady = false;
     let transactions = [];
 
-    function loadData() {
+    function setSyncStatus(state, label) {
+      const badge = document.getElementById('syncBadge');
+      const dot = document.getElementById('syncDot');
+      const text = document.getElementById('syncText');
+      if (!badge) return;
+      text.textContent = label;
+      badge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border ';
+      dot.className = 'w-1.5 h-1.5 rounded-full ';
+      if (state === 'synced') {
+        badge.className += 'bg-emerald-50 text-emerald-700 border-emerald-200';
+        dot.className += 'bg-emerald-500';
+      } else if (state === 'syncing') {
+        badge.className += 'bg-amber-50 text-amber-700 border-amber-200';
+        dot.className += 'bg-amber-500 animate-pulse';
+      } else {
+        badge.className += 'bg-slate-100 text-slate-600 border-slate-200';
+        dot.className += 'bg-slate-400';
+      }
+    }
+
+    function loadLocalCache() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) {
-          transactions = JSON.parse(raw);
-        }
+        if (raw) transactions = JSON.parse(raw);
       } catch (e) {
-        console.error('Could not load data:', e);
-        transactions = [];
+        console.warn('localStorage unavailable:', e);
       }
       render();
     }
 
-    function saveData() {
+    function saveLocalCache() {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(transactions));
       } catch (e) {
-        console.error('Could not save data:', e);
+        console.warn('Could not write localStorage:', e);
+      }
+    }
+
+    function initFirebase() {
+      loadLocalCache();
+      try {
+        if (!firebase.apps.length) {
+          firebase.initializeApp(firebaseConfig);
+        }
+        db = firebase.firestore();
+
+        // Listen to live updates across all devices
+        db.collection(COLLECTION_NAME).onSnapshot(
+          (snapshot) => {
+            const remote = [];
+            snapshot.forEach((doc) => {
+              remote.push({ id: doc.id, ...doc.data() });
+            });
+            transactions = remote;
+            saveLocalCache();
+            firebaseReady = true;
+            setSyncStatus('synced', 'Synced');
+            render();
+          },
+          (err) => {
+            console.error('Firestore listener error:', err);
+            firebaseReady = false;
+            setSyncStatus('offline', 'Offline / Local');
+            showToast('Cloud sync error — using local copy');
+          }
+        );
+      } catch (err) {
+        console.error('Firebase init failed:', err);
+        firebaseReady = false;
+        setSyncStatus('offline', 'Offline / Local');
       }
     }
 
@@ -605,11 +679,11 @@
       document.getElementById('txModal').classList.add('hidden');
     }
 
-    function handleSave(e) {
+    async function handleSave(e) {
       e.preventDefault();
       const editId = document.getElementById('editId').value;
-      const entry = {
-        id: editId || 'tx_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+      const id = editId || 'tx_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+      const entryData = {
         child: document.getElementById('txChild').value,
         type: document.getElementById('txType').value,
         amount: parseFloat(document.getElementById('txAmount').value),
@@ -620,26 +694,55 @@
         createdAt: editId ? (transactions.find(t => t.id === editId)?.createdAt || Date.now()) : Date.now()
       };
 
+      const entry = { id, ...entryData };
+
+      // Optimistic local update
       if (editId) {
         const idx = transactions.findIndex(t => t.id === editId);
         if (idx !== -1) transactions[idx] = entry;
-        showToast('Entry updated');
       } else {
         transactions.push(entry);
-        showToast(`${entry.type === 'earn' ? 'Added' : 'Logged spending'} for ${entry.child}`);
       }
-
-      saveData();
+      saveLocalCache();
       closeModal();
       render();
+
+      if (db && firebaseReady) {
+        setSyncStatus('syncing', 'Syncing...');
+        try {
+          await db.collection(COLLECTION_NAME).doc(id).set(entryData);
+          setSyncStatus('synced', 'Synced');
+          showToast(editId ? 'Updated & synced!' : 'Saved & synced!');
+        } catch (err) {
+          console.error('Firestore save error:', err);
+          setSyncStatus('offline', 'Offline / Local');
+          showToast('Saved locally (cloud sync failed)');
+        }
+      } else {
+        showToast(editId ? 'Entry updated locally' : 'Saved locally');
+      }
     }
 
-    function deleteTx(id) {
+    async function deleteTx(id) {
       if (!confirm('Delete this transaction?')) return;
       transactions = transactions.filter(t => t.id !== id);
-      saveData();
+      saveLocalCache();
       render();
-      showToast('Transaction deleted');
+
+      if (db && firebaseReady) {
+        setSyncStatus('syncing', 'Syncing...');
+        try {
+          await db.collection(COLLECTION_NAME).doc(id).delete();
+          setSyncStatus('synced', 'Synced');
+          showToast('Deleted & synced');
+        } catch (err) {
+          console.error('Firestore delete error:', err);
+          setSyncStatus('offline', 'Offline / Local');
+          showToast('Deleted locally (cloud sync failed)');
+        }
+      } else {
+        showToast('Transaction deleted');
+      }
     }
 
     function csvEscape(v) {
@@ -722,7 +825,7 @@
       if (e.target.id === 'txModal') closeModal();
     });
 
-    loadData();
+    initFirebase();
   </script>
 </body>
 </html>
