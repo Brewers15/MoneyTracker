@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Payton, Avery &amp; Braylen Money Tracker</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f8fafc;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body class="text-slate-800 min-h-screen flex flex-col">
+
+  <!-- Top Navigation Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center shadow-sm">
+          <i data-lucide="wallet" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 leading-tight">Money Tracker</h1>
+          <p class="text-[11px] text-slate-500 font-medium hidden sm:block">Payton, Avery &amp; Braylen Ledger</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <!-- Spreadsheet Dropdown -->
+        <div class="relative" id="exportDropdownContainer">
+          <button id="exportMenuBtn" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-semibold text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition shadow-sm">
+            <i data-lucide="sheet" class="w-4 h-4 text-emerald-600"></i>
+            <span>Spreadsheet</span>
+            <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-400"></i>
+          </button>
+          <div id="exportMenu" class="hidden absolute right-0 mt-2 w-56 bg-white border border-slate-200 rounded-xl shadow-lg py-1.5 z-40">
+            <button onclick="exportLedgerCSV()" class="w-full text-left px-3.5 py-2 text-sm text-slate-700 hover:bg-slate-50 flex items-center gap-2.5">
+              <i data-lucide="download" class="w-4 h-4 text-slate-500"></i>
+              <div>
+                <div class="font-medium">Download Full Ledger</div>
+                <div class="text-[11px] text-slate-400">All transactions (.csv)</div>
+              </div>
+            </button>
+            <button onclick="exportSummaryCSV()" class="w-full text-left px-3.5 py-2 text-sm text-slate-700 hover:bg-slate-50 flex items-center gap-2.5">
+              <i data-lucide="file-spreadsheet" class="w-4 h-4 text-slate-500"></i>
+              <div>
+                <div class="font-medium">Download Summary</div>
+                <div class="text-[11px] text-slate-400">Balances &amp; totals (.csv)</div>
+              </div>
+            </button>
+            <div class="my-1 border-t border-slate-100"></div>
+            <button onclick="copyForSheets()" class="w-full text-left px-3.5 py-2 text-sm text-slate-700 hover:bg-slate-50 flex items-center gap-2.5">
+              <i data-lucide="copy" class="w-4 h-4 text-slate-500"></i>
+              <div>
+                <div class="font-medium">Copy for Google Sheets</div>
+                <div class="text-[11px] text-slate-400">Paste directly into a sheet</div>
+              </div>
+            </button>
+          </div>
+        </div>
+
+        <button onclick="openModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-semibold text-white bg-slate-900 rounded-lg hover:bg-slate-800 transition shadow-sm">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>New Entry</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 flex-1 space-y-6">
+
+    <!-- Balance Cards Grid -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
+      <!-- Payton Card -->
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 flex flex-col justify-between relative overflow-hidden">
+        <div class="absolute top-0 left-0 right-0 h-1.5 bg-teal-500"></div>
+        <div>
+          <div class="flex items-start justify-between">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-full bg-teal-50 border border-teal-100 text-teal-700 font-bold text-base flex items-center justify-center">P</div>
+              <div>
+                <h2 class="text-base font-bold text-slate-900">Payton</h2>
+                <span class="text-xs font-medium text-slate-500" id="payton-tx-count">0 transactions</span>
+              </div>
+            </div>
+            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-100">Balance</span>
+          </div>
+
+          <div class="mt-4">
+            <div class="text-3xl font-extrabold tracking-tight text-slate-900 tabular-nums" id="payton-balance">$0.00</div>
+          </div>
+
+          <div class="mt-3.5 grid grid-cols-2 gap-2.5 text-xs">
+            <div class="bg-emerald-50/70 border border-emerald-100 rounded-xl p-2">
+              <div class="text-emerald-700 font-medium flex items-center gap-1">
+                <i data-lucide="arrow-down-left" class="w-3 h-3"></i> Earned
+              </div>
+              <div class="text-sm font-bold text-emerald-800 mt-0.5 tabular-nums" id="payton-earned">$0.00</div>
+            </div>
+            <div class="bg-rose-50/70 border border-rose-100 rounded-xl p-2">
+              <div class="text-rose-700 font-medium flex items-center gap-1">
+                <i data-lucide="arrow-up-right" class="w-3 h-3"></i> Spent
+              </div>
+              <div class="text-sm font-bold text-rose-800 mt-0.5 tabular-nums" id="payton-spent">$0.00</div>
+            </div>
+          </div>
+
+          <div class="mt-3.5">
+            <div class="h-2 w-full bg-slate-100 rounded-full overflow-hidden flex">
+              <div id="payton-bar-earned" class="bg-teal-500 h-full transition-all duration-300" style="width: 50%"></div>
+              <div id="payton-bar-spent" class="bg-rose-400 h-full transition-all duration-300" style="width: 50%"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-4 pt-3.5 border-t border-slate-100 flex gap-2">
+          <button onclick="openModal('Payton', 'earn')" class="flex-1 inline-flex items-center justify-center gap-1 py-2 px-2.5 rounded-xl text-xs font-semibold bg-teal-600 text-white hover:bg-teal-700 transition shadow-sm">
+            <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> Add
+          </button>
+          <button onclick="openModal('Payton', 'spend')" class="flex-1 inline-flex items-center justify-center gap-1 py-2 px-2.5 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 transition">
+            <i data-lucide="minus-circle" class="w-3.5 h-3.5"></i> Spend
+          </button>
+        </div>
+      </div>
+
+      <!-- Avery Card -->
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 flex flex-col justify-between relative overflow-hidden">
+        <div class="absolute top-0 left-0 right-0 h-1.5 bg-violet-500"></div>
+        <div>
+          <div class="flex items-start justify-between">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-full bg-violet-50 border border-violet-100 text-violet-700 font-bold text-base flex items-center justify-center">A</div>
+              <div>
+                <h2 class="text-base font-bold text-slate-900">Avery</h2>
+                <span class="text-xs font-medium text-slate-500" id="avery-tx-count">0 transactions</span>
+              </div>
+            </div>
+            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-violet-50 text-violet-700 border border-violet-100">Balance</span>
+          </div>
+
+          <div class="mt-4">
+            <div class="text-3xl font-extrabold tracking-tight text-slate-900 tabular-nums" id="avery-balance">$0.00</div>
+          </div>
+
+          <div class="mt-3.5 grid grid-cols-2 gap-2.5 text-xs">
+            <div class="bg-emerald-50/70 border border-emerald-100 rounded-xl p-2">
+              <div class="text-emerald-700 font-medium flex items-center gap-1">
+                <i data-lucide="arrow-down-left" class="w-3 h-3"></i> Earned
+              </div>
+              <div class="text-sm font-bold text-emerald-800 mt-0.5 tabular-nums" id="avery-earned">$0.00</div>
+            </div>
+            <div class="bg-rose-50/70 border border-rose-100 rounded-xl p-2">
+              <div class="text-rose-700 font-medium flex items-center gap-1">
+                <i data-lucide="arrow-up-right" class="w-3 h-3"></i> Spent
+              </div>
+              <div class="text-sm font-bold text-rose-800 mt-0.5 tabular-nums" id="avery-spent">$0.00</div>
+            </div>
+          </div>
+
+          <div class="mt-3.5">
+            <div class="h-2 w-full bg-slate-100 rounded-full overflow-hidden flex">
+              <div id="avery-bar-earned" class="bg-violet-500 h-full transition-all duration-300" style="width: 50%"></div>
+              <div id="avery-bar-spent" class="bg-rose-400 h-full transition-all duration-300" style="width: 50%"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-4 pt-3.5 border-t border-slate-100 flex gap-2">
+          <button onclick="openModal('Avery', 'earn')" class="flex-1 inline-flex items-center justify-center gap-1 py-2 px-2.5 rounded-xl text-xs font-semibold bg-violet-600 text-white hover:bg-violet-700 transition shadow-sm">
+            <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> Add
+          </button>
+          <button onclick="openModal('Avery', 'spend')" class="flex-1 inline-flex items-center justify-center gap-1 py-2 px-2.5 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 transition">
+            <i data-lucide="minus-circle" class="w-3.5 h-3.5"></i> Spend
+          </button>
+        </div>
+      </div>
+
+      <!-- Braylen Card -->
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 flex flex-col justify-between relative overflow-hidden">
+        <div class="absolute top-0 left-0 right-0 h-1.5 bg-sky-500"></div>
+        <div>
+          <div class="flex items-start justify-between">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-full bg-sky-50 border border-sky-100 text-sky-700 font-bold text-base flex items-center justify-center">B</div>
+              <div>
+                <h2 class="text-base font-bold text-slate-900">Braylen</h2>
+                <span class="text-xs font-medium text-slate-500" id="braylen-tx-count">0 transactions</span>
+              </div>
+            </div>
+            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-100">Balance</span>
+          </div>
+
+          <div class="mt-4">
+            <div class="text-3xl font-extrabold tracking-tight text-slate-900 tabular-nums" id="braylen-balance">$0.00</div>
+          </div>
+
+          <div class="mt-3.5 grid grid-cols-2 gap-2.5 text-xs">
+            <div class="bg-emerald-50/70 border border-emerald-100 rounded-xl p-2">
+              <div class="text-emerald-700 font-medium flex items-center gap-1">
+                <i data-lucide="arrow-down-left" class="w-3 h-3"></i> Earned
+              </div>
+              <div class="text-sm font-bold text-emerald-800 mt-0.5 tabular-nums" id="braylen-earned">$0.00</div>
+            </div>
+            <div class="bg-rose-50/70 border border-rose-100 rounded-xl p-2">
+              <div class="text-rose-700 font-medium flex items-center gap-1">
+                <i data-lucide="arrow-up-right" class="w-3 h-3"></i> Spent
+              </div>
+              <div class="text-sm font-bold text-rose-800 mt-0.5 tabular-nums" id="braylen-spent">$0.00</div>
+            </div>
+          </div>
+
+          <div class="mt-3.5">
+            <div class="h-2 w-full bg-slate-100 rounded-full overflow-hidden flex">
+              <div id="braylen-bar-earned" class="bg-sky-500 h-full transition-all duration-300" style="width: 50%"></div>
+              <div id="braylen-bar-spent" class="bg-rose-400 h-full transition-all duration-300" style="width: 50%"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-4 pt-3.5 border-t border-slate-100 flex gap-2">
+          <button onclick="openModal('Braylen', 'earn')" class="flex-1 inline-flex items-center justify-center gap-1 py-2 px-2.5 rounded-xl text-xs font-semibold bg-sky-600 text-white hover:bg-sky-700 transition shadow-sm">
+            <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> Add
+          </button>
+          <button onclick="openModal('Braylen', 'spend')" class="flex-1 inline-flex items-center justify-center gap-1 py-2 px-2.5 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 transition">
+            <i data-lucide="minus-circle" class="w-3.5 h-3.5"></i> Spend
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Combined Ledger Card -->
+    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+      <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Transaction Ledger</h3>
+          <p class="text-xs text-slate-500 mt-0.5">Running balances are calculated automatically per person.</p>
+        </div>
+
+        <!-- Filters -->
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="relative flex-1 sm:flex-none">
+            <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input type="text" id="searchInput" oninput="render()" placeholder="Search description..." class="w-full sm:w-48 pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400" />
+          </div>
+          <select id="filterChild" onchange="render()" class="py-1.5 px-2.5 text-xs font-medium bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-slate-400">
+            <option value="All">All Kids</option>
+            <option value="Payton">Payton</option>
+            <option value="Avery">Avery</option>
+            <option value="Braylen">Braylen</option>
+          </select>
+          <select id="filterType" onchange="render()" class="py-1.5 px-2.5 text-xs font-medium bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-slate-400">
+            <option value="All">All Types</option>
+            <option value="earn">Earned (+)</option>
+            <option value="spend">Spent (-)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Table -->
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-slate-50/80 border-b border-slate-200 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+              <th class="py-3 px-4">Date</th>
+              <th class="py-3 px-4">Kid</th>
+              <th class="py-3 px-4">Description</th>
+              <th class="py-3 px-4">Category</th>
+              <th class="py-3 px-4 text-right">Amount</th>
+              <th class="py-3 px-4 text-right">Running Bal</th>
+              <th class="py-3 px-4 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="ledgerBody" class="divide-y divide-slate-100 text-sm">
+            <!-- Populated by JS -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Empty State -->
+      <div id="emptyState" class="hidden py-14 px-4 text-center">
+        <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+          <i data-lucide="receipt" class="w-6 h-6"></i>
+        </div>
+        <h4 class="text-sm font-semibold text-slate-800">No transactions yet</h4>
+        <p class="text-xs text-slate-500 mt-1 max-w-xs mx-auto">Use the "Add" or "Spend" buttons on any kid's card to log your first entry.</p>
+      </div>
+    </div>
+  </main>
+
+  <footer class="max-w-6xl w-full mx-auto px-4 sm:px-6 pb-8 text-center text-xs text-slate-400">
+    Data is automatically saved in your browser's local storage. Use the <strong>Spreadsheet</strong> button anytime to back up a CSV copy.
+  </footer>
+
+  <!-- Add / Edit Transaction Modal -->
+  <div id="txModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-md overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 id="modalTitle" class="text-base font-bold text-slate-900">New Transaction</h3>
+        <button onclick="closeModal()" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <form id="txForm" onsubmit="handleSave(event)" class="p-5 space-y-4">
+        <input type="hidden" id="editId" />
+
+        <!-- Child & Type Row -->
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1.5">Who</label>
+            <select id="txChild" required class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400">
+              <option value="Payton">Payton</option>
+              <option value="Avery">Avery</option>
+              <option value="Braylen">Braylen</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1.5">Type</label>
+            <select id="txType" onchange="updateCategoryOptions()" required class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400">
+              <option value="earn">Earned (+)</option>
+              <option value="spend">Spent (-)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Amount & Date Row -->
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1.5">Amount ($)</label>
+            <input type="number" id="txAmount" step="0.01" min="0.01" placeholder="0.00" required class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400 tabular-nums" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1.5">Date</label>
+            <input type="date" id="txDate" required class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400" />
+          </div>
+        </div>
+
+        <!-- Description -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1.5">Description</label>
+          <input type="text" id="txDesc" placeholder="e.g., Weekly chores, Target toy, Allowance..." required class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400" />
+        </div>
+
+        <!-- Category -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1.5">Category</label>
+          <select id="txCategory" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400">
+            <!-- Populated dynamically -->
+          </select>
+        </div>
+
+        <!-- Notes -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1.5">Notes <span class="text-slate-400 font-normal">(optional)</span></label>
+          <input type="text" id="txNotes" placeholder="Extra details..." class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400" />
+        </div>
+
+        <div class="pt-2 flex gap-2.5">
+          <button type="button" onclick="closeModal()" class="flex-1 py-2.5 px-4 text-sm font-semibold text-slate-600 bg-slate-100 rounded-xl hover:bg-slate-200 transition">Cancel</button>
+          <button type="submit" id="saveBtn" class="flex-1 py-2.5 px-4 text-sm font-semibold text-white bg-slate-900 rounded-xl hover:bg-slate-800 transition shadow-sm">Save Entry</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs sm:text-sm font-medium px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-2">
+    <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+    <span id="toastMsg">Saved!</span>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'payton_avery_money_tracker_v1';
+    const KIDS = ['Payton', 'Avery', 'Braylen'];
+
+    const EARN_CATEGORIES = ['Allowance', 'Chores', 'Gift / Holiday', 'Babysitting / Job', 'Reward', 'Other'];
+    const SPEND_CATEGORIES = ['Toys / Games', 'Clothes', 'Treats / Food', 'Outing / Fun', 'Gift for Someone', 'Savings Transfer', 'Other'];
+
+    let transactions = [];
+
+    function loadData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          transactions = JSON.parse(raw);
+        }
+      } catch (e) {
+        console.error('Could not load data:', e);
+        transactions = [];
+      }
+      render();
+    }
+
+    function saveData() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(transactions));
+      } catch (e) {
+        console.error('Could not save data:', e);
+      }
+    }
+
+    function fmtMoney(n) {
+      const sign = n < 0 ? '-' : '';
+      return sign + '$' + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    let toastTimer;
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastMsg').textContent = msg;
+      toast.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.add('hidden'), 2600);
+    }
+
+    function computeLedger() {
+      const sortedAsc = [...transactions].sort((a, b) => {
+        if (a.date !== b.date) return a.date.localeCompare(b.date);
+        return (a.createdAt || 0) - (b.createdAt || 0);
+      });
+
+      const running = { Payton: 0, Avery: 0, Braylen: 0 };
+      const stats = {
+        Payton: { earned: 0, spent: 0, balance: 0, count: 0 },
+        Avery: { earned: 0, spent: 0, balance: 0, count: 0 },
+        Braylen: { earned: 0, spent: 0, balance: 0, count: 0 }
+      };
+
+      const withBalance = sortedAsc.map(tx => {
+        const amt = Number(tx.amount) || 0;
+        if (!stats[tx.child]) {
+          stats[tx.child] = { earned: 0, spent: 0, balance: 0, count: 0 };
+          running[tx.child] = 0;
+        }
+        if (tx.type === 'earn') {
+          running[tx.child] += amt;
+          stats[tx.child].earned += amt;
+        } else {
+          running[tx.child] -= amt;
+          stats[tx.child].spent += amt;
+        }
+        stats[tx.child].count += 1;
+        stats[tx.child].balance = running[tx.child];
+        return { ...tx, runningBalance: running[tx.child] };
+      });
+
+      return { ledgerDesc: withBalance.reverse(), stats };
+    }
+
+    function getBadgeClass(kid) {
+      if (kid === 'Payton') return 'bg-teal-50 text-teal-700 border-teal-100';
+      if (kid === 'Avery') return 'bg-violet-50 text-violet-700 border-violet-100';
+      return 'bg-sky-50 text-sky-700 border-sky-100';
+    }
+
+    function render() {
+      const { ledgerDesc, stats } = computeLedger();
+
+      KIDS.forEach(kid => {
+        const k = kid.toLowerCase();
+        const s = stats[kid] || { earned: 0, spent: 0, balance: 0, count: 0 };
+        document.getElementById(`${k}-balance`).textContent = fmtMoney(s.balance);
+        document.getElementById(`${k}-earned`).textContent = fmtMoney(s.earned);
+        document.getElementById(`${k}-spent`).textContent = fmtMoney(s.spent);
+        document.getElementById(`${k}-tx-count`).textContent = `${s.count} transaction${s.count === 1 ? '' : 's'}`;
+
+        const totalVol = s.earned + s.spent;
+        const earnPct = totalVol === 0 ? 50 : Math.round((s.earned / totalVol) * 100);
+        const spendPct = totalVol === 0 ? 50 : 100 - earnPct;
+        document.getElementById(`${k}-bar-earned`).style.width = `${earnPct}%`;
+        document.getElementById(`${k}-bar-spent`).style.width = `${spendPct}%`;
+      });
+
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      const childFilter = document.getElementById('filterChild').value;
+      const typeFilter = document.getElementById('filterType').value;
+
+      const filtered = ledgerDesc.filter(tx => {
+        if (childFilter !== 'All' && tx.child !== childFilter) return false;
+        if (typeFilter !== 'All' && tx.type !== typeFilter) return false;
+        if (q) {
+          const hay = `${tx.description} ${tx.category} ${tx.notes || ''} ${tx.child}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const tbody = document.getElementById('ledgerBody');
+      const emptyState = document.getElementById('emptyState');
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '';
+        emptyState.classList.remove('hidden');
+      } else {
+        emptyState.classList.add('hidden');
+        tbody.innerHTML = filtered.map(tx => {
+          const isEarn = tx.type === 'earn';
+          const badgeClass = getBadgeClass(tx.child);
+
+          return `
+            <tr class="hover:bg-slate-50/70 transition group">
+              <td class="py-3 px-4 text-xs text-slate-500 whitespace-nowrap tabular-nums">${tx.date}</td>
+              <td class="py-3 px-4 whitespace-nowrap">
+                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold border ${badgeClass}">${tx.child}</span>
+              </td>
+              <td class="py-3 px-4">
+                <div class="font-medium text-slate-800">${escapeHtml(tx.description)}</div>
+                ${tx.notes ? `<div class="text-[11px] text-slate-400 mt-0.5">${escapeHtml(tx.notes)}</div>` : ''}
+              </td>
+              <td class="py-3 px-4 text-xs text-slate-500 whitespace-nowrap">${escapeHtml(tx.category || 'Other')}</td>
+              <td class="py-3 px-4 text-right font-semibold whitespace-nowrap tabular-nums ${isEarn ? 'text-emerald-600' : 'text-rose-600'}">
+                ${isEarn ? '+' : '-'}${fmtMoney(tx.amount)}
+              </td>
+              <td class="py-3 px-4 text-right text-xs font-semibold text-slate-700 whitespace-nowrap tabular-nums">
+                ${fmtMoney(tx.runningBalance)}
+              </td>
+              <td class="py-3 px-4 text-right whitespace-nowrap">
+                <div class="inline-flex items-center gap-1 opacity-70 group-hover:opacity-100">
+                  <button onclick="openEdit('${tx.id}')" title="Edit" class="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition">
+                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                  </button>
+                  <button onclick="deleteTx('${tx.id}')" title="Delete" class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                  </button>
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      lucide.createIcons();
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, s => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[s]));
+    }
+
+    function updateCategoryOptions(selectedVal) {
+      const type = document.getElementById('txType').value;
+      const list = type === 'earn' ? EARN_CATEGORIES : SPEND_CATEGORIES;
+      const sel = document.getElementById('txCategory');
+      sel.innerHTML = list.map(c => `<option value="${c}">${c}</option>`).join('');
+      if (selectedVal && list.includes(selectedVal)) {
+        sel.value = selectedVal;
+      }
+    }
+
+    function openModal(child = 'Payton', type = 'earn') {
+      document.getElementById('editId').value = '';
+      document.getElementById('modalTitle').textContent = type === 'earn' ? `Add Money — ${child}` : `Spend Money — ${child}`;
+      document.getElementById('saveBtn').textContent = 'Save Entry';
+      document.getElementById('txChild').value = child;
+      document.getElementById('txType').value = type;
+      document.getElementById('txAmount').value = '';
+      document.getElementById('txDesc').value = '';
+      document.getElementById('txNotes').value = '';
+      document.getElementById('txDate').value = new Date().toISOString().split('T')[0];
+      updateCategoryOptions();
+      document.getElementById('txModal').classList.remove('hidden');
+      setTimeout(() => document.getElementById('txAmount').focus(), 50);
+    }
+
+    function openEdit(id) {
+      const tx = transactions.find(t => t.id === id);
+      if (!tx) return;
+      document.getElementById('editId').value = tx.id;
+      document.getElementById('modalTitle').textContent = 'Edit Transaction';
+      document.getElementById('saveBtn').textContent = 'Update Entry';
+      document.getElementById('txChild').value = tx.child;
+      document.getElementById('txType').value = tx.type;
+      document.getElementById('txAmount').value = Number(tx.amount).toFixed(2);
+      document.getElementById('txDate').value = tx.date;
+      document.getElementById('txDesc').value = tx.description;
+      document.getElementById('txNotes').value = tx.notes || '';
+      updateCategoryOptions(tx.category);
+      document.getElementById('txModal').classList.remove('hidden');
+    }
+
+    function closeModal() {
+      document.getElementById('txModal').classList.add('hidden');
+    }
+
+    function handleSave(e) {
+      e.preventDefault();
+      const editId = document.getElementById('editId').value;
+      const entry = {
+        id: editId || 'tx_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+        child: document.getElementById('txChild').value,
+        type: document.getElementById('txType').value,
+        amount: parseFloat(document.getElementById('txAmount').value),
+        date: document.getElementById('txDate').value,
+        description: document.getElementById('txDesc').value.trim(),
+        category: document.getElementById('txCategory').value,
+        notes: document.getElementById('txNotes').value.trim(),
+        createdAt: editId ? (transactions.find(t => t.id === editId)?.createdAt || Date.now()) : Date.now()
+      };
+
+      if (editId) {
+        const idx = transactions.findIndex(t => t.id === editId);
+        if (idx !== -1) transactions[idx] = entry;
+        showToast('Entry updated');
+      } else {
+        transactions.push(entry);
+        showToast(`${entry.type === 'earn' ? 'Added' : 'Logged spending'} for ${entry.child}`);
+      }
+
+      saveData();
+      closeModal();
+      render();
+    }
+
+    function deleteTx(id) {
+      if (!confirm('Delete this transaction?')) return;
+      transactions = transactions.filter(t => t.id !== id);
+      saveData();
+      render();
+      showToast('Transaction deleted');
+    }
+
+    function csvEscape(v) {
+      const s = String(v ?? '');
+      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    }
+
+    function downloadFile(filename, content, type = 'text/csv;charset=utf-8;') {
+      const blob = new Blob([content], { type });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function exportLedgerCSV() {
+      const { ledgerDesc } = computeLedger();
+      const rows = [['Date', 'Kid', 'Type', 'Description', 'Category', 'Amount', 'Running Balance', 'Notes']];
+      ledgerDesc.slice().reverse().forEach(tx => {
+        const signed = tx.type === 'earn' ? tx.amount : -tx.amount;
+        rows.push([tx.date, tx.child, tx.type === 'earn' ? 'Earned' : 'Spent', tx.description, tx.category, signed.toFixed(2), tx.runningBalance.toFixed(2), tx.notes || '']);
+      });
+      const csv = rows.map(r => r.map(csvEscape).join(',')).join('\n');
+      downloadFile(`kids_money_ledger_${new Date().toISOString().split('T')[0]}.csv`, csv);
+      toggleExportMenu(false);
+      showToast('Full ledger CSV downloaded');
+    }
+
+    function exportSummaryCSV() {
+      const { stats } = computeLedger();
+      const rows = [['Kid', 'Total Earned', 'Total Spent', 'Current Balance', 'Transaction Count']];
+      KIDS.forEach(kid => {
+        const s = stats[kid] || { earned: 0, spent: 0, balance: 0, count: 0 };
+        rows.push([kid, s.earned.toFixed(2), s.spent.toFixed(2), s.balance.toFixed(2), s.count]);
+      });
+      const csv = rows.map(r => r.map(csvEscape).join(',')).join('\n');
+      downloadFile(`kids_money_summary_${new Date().toISOString().split('T')[0]}.csv`, csv);
+      toggleExportMenu(false);
+      showToast('Summary CSV downloaded');
+    }
+
+    async function copyForSheets() {
+      const { ledgerDesc } = computeLedger();
+      const rows = [['Date', 'Kid', 'Type', 'Description', 'Category', 'Amount', 'Running Balance', 'Notes']];
+      ledgerDesc.slice().reverse().forEach(tx => {
+        const signed = tx.type === 'earn' ? tx.amount : -tx.amount;
+        rows.push([tx.date, tx.child, tx.type === 'earn' ? 'Earned' : 'Spent', tx.description, tx.category, signed.toFixed(2), tx.runningBalance.toFixed(2), tx.notes || '']);
+      });
+      const tsv = rows.map(r => r.join('\t')).join('\n');
+      try {
+        await navigator.clipboard.writeText(tsv);
+        showToast('Copied! Paste into Google Sheets');
+      } catch {
+        showToast('Copy failed — try downloading CSV instead');
+      }
+      toggleExportMenu(false);
+    }
+
+    const exportBtn = document.getElementById('exportMenuBtn');
+    const exportMenu = document.getElementById('exportMenu');
+    function toggleExportMenu(force) {
+      const show = typeof force === 'boolean' ? force : exportMenu.classList.contains('hidden');
+      exportMenu.classList.toggle('hidden', !show);
+    }
+    exportBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleExportMenu();
+    });
+    document.addEventListener('click', () => toggleExportMenu(false));
+
+    document.getElementById('txModal').addEventListener('click', (e) => {
+      if (e.target.id === 'txModal') closeModal();
+    });
+
+    loadData();
+  </script>
+</body>
+</html>
