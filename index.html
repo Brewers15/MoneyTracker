@@ -50,7 +50,7 @@
               <i data-lucide="file-spreadsheet" class="w-4 h-4 text-slate-500"></i>
               <div>
                 <div class="font-medium">Download Summary</div>
-                <div class="text-[11px] text-slate-400">Balances &amp; totals (.csv)</div>
+                <div class="text-[11px] text-slate-400">Starting, earned, spent &amp; bal (.csv)</div>
               </div>
             </button>
             <div class="my-1 border-t border-slate-100"></div>
@@ -92,8 +92,9 @@
             <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-100">Balance</span>
           </div>
 
-          <div class="mt-4">
-            <div class="text-3xl font-extrabold tracking-tight text-slate-900 tabular-nums" id="payton-balance">$0.00</div>
+          <div class="mt-4 flex items-baseline justify-between gap-2">
+            <div class="text-3xl font-extrabold tracking-tight text-slate-900 tabular-nums" id="payton-balance">$485.00</div>
+            <div class="text-[11px] font-medium text-slate-500 tabular-nums" id="payton-starting">Start: $485.00</div>
           </div>
 
           <div class="mt-3.5 grid grid-cols-2 gap-2.5 text-xs">
@@ -144,8 +145,9 @@
             <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-violet-50 text-violet-700 border border-violet-100">Balance</span>
           </div>
 
-          <div class="mt-4">
-            <div class="text-3xl font-extrabold tracking-tight text-slate-900 tabular-nums" id="avery-balance">$0.00</div>
+          <div class="mt-4 flex items-baseline justify-between gap-2">
+            <div class="text-3xl font-extrabold tracking-tight text-slate-900 tabular-nums" id="avery-balance">$364.00</div>
+            <div class="text-[11px] font-medium text-slate-500 tabular-nums" id="avery-starting">Start: $364.00</div>
           </div>
 
           <div class="mt-3.5 grid grid-cols-2 gap-2.5 text-xs">
@@ -196,8 +198,9 @@
             <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-100">Balance</span>
           </div>
 
-          <div class="mt-4">
-            <div class="text-3xl font-extrabold tracking-tight text-slate-900 tabular-nums" id="braylen-balance">$0.00</div>
+          <div class="mt-4 flex items-baseline justify-between gap-2">
+            <div class="text-3xl font-extrabold tracking-tight text-slate-900 tabular-nums" id="braylen-balance">$9.00</div>
+            <div class="text-[11px] font-medium text-slate-500 tabular-nums" id="braylen-starting">Start: $9.00</div>
           </div>
 
           <div class="mt-3.5 grid grid-cols-2 gap-2.5 text-xs">
@@ -239,7 +242,7 @@
       <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h3 class="text-base font-bold text-slate-900">Transaction Ledger</h3>
-          <p class="text-xs text-slate-500 mt-0.5">Running balances are calculated automatically per person.</p>
+          <p class="text-xs text-slate-500 mt-0.5">Running balances start from each kid's opening balance and update automatically.</p>
         </div>
 
         <!-- Filters -->
@@ -287,8 +290,8 @@
         <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
           <i data-lucide="receipt" class="w-6 h-6"></i>
         </div>
-        <h4 class="text-sm font-semibold text-slate-800">No transactions yet</h4>
-        <p class="text-xs text-slate-500 mt-1 max-w-xs mx-auto">Use the "Add" or "Spend" buttons on any kid's card to log your first entry.</p>
+        <h4 class="text-sm font-semibold text-slate-800">No new transactions yet</h4>
+        <p class="text-xs text-slate-500 mt-1 max-w-xs mx-auto">Starting balances are already loaded. Use "Add" or "Spend" on any card to log your first entry.</p>
       </div>
     </div>
   </main>
@@ -379,6 +382,13 @@
     const STORAGE_KEY = 'payton_avery_money_tracker_v1';
     const KIDS = ['Payton', 'Avery', 'Braylen'];
 
+    // Opening balances (not counted as "Earned")
+    const STARTING_BALANCES = {
+      Payton: 485,
+      Avery: 364,
+      Braylen: 9
+    };
+
     const EARN_CATEGORIES = ['Allowance', 'Chores', 'Gift / Holiday', 'Babysitting / Job', 'Reward', 'Other'];
     const SPEND_CATEGORIES = ['Toys / Games', 'Clothes', 'Treats / Food', 'Outing / Fun', 'Gift for Someone', 'Savings Transfer', 'Other'];
 
@@ -425,17 +435,22 @@
         return (a.createdAt || 0) - (b.createdAt || 0);
       });
 
-      const running = { Payton: 0, Avery: 0, Braylen: 0 };
+      const running = {
+        Payton: STARTING_BALANCES.Payton,
+        Avery: STARTING_BALANCES.Avery,
+        Braylen: STARTING_BALANCES.Braylen
+      };
+
       const stats = {
-        Payton: { earned: 0, spent: 0, balance: 0, count: 0 },
-        Avery: { earned: 0, spent: 0, balance: 0, count: 0 },
-        Braylen: { earned: 0, spent: 0, balance: 0, count: 0 }
+        Payton: { starting: STARTING_BALANCES.Payton, earned: 0, spent: 0, balance: STARTING_BALANCES.Payton, count: 0 },
+        Avery: { starting: STARTING_BALANCES.Avery, earned: 0, spent: 0, balance: STARTING_BALANCES.Avery, count: 0 },
+        Braylen: { starting: STARTING_BALANCES.Braylen, earned: 0, spent: 0, balance: STARTING_BALANCES.Braylen, count: 0 }
       };
 
       const withBalance = sortedAsc.map(tx => {
         const amt = Number(tx.amount) || 0;
         if (!stats[tx.child]) {
-          stats[tx.child] = { earned: 0, spent: 0, balance: 0, count: 0 };
+          stats[tx.child] = { starting: 0, earned: 0, spent: 0, balance: 0, count: 0 };
           running[tx.child] = 0;
         }
         if (tx.type === 'earn') {
@@ -464,8 +479,9 @@
 
       KIDS.forEach(kid => {
         const k = kid.toLowerCase();
-        const s = stats[kid] || { earned: 0, spent: 0, balance: 0, count: 0 };
+        const s = stats[kid] || { starting: 0, earned: 0, spent: 0, balance: 0, count: 0 };
         document.getElementById(`${k}-balance`).textContent = fmtMoney(s.balance);
+        document.getElementById(`${k}-starting`).textContent = `Start: ${fmtMoney(s.starting)}`;
         document.getElementById(`${k}-earned`).textContent = fmtMoney(s.earned);
         document.getElementById(`${k}-spent`).textContent = fmtMoney(s.spent);
         document.getElementById(`${k}-tx-count`).textContent = `${s.count} transaction${s.count === 1 ? '' : 's'}`;
@@ -643,13 +659,22 @@
       URL.revokeObjectURL(url);
     }
 
-    function exportLedgerCSV() {
+    function buildLedgerExportRows() {
       const { ledgerDesc } = computeLedger();
       const rows = [['Date', 'Kid', 'Type', 'Description', 'Category', 'Amount', 'Running Balance', 'Notes']];
+      KIDS.forEach(kid => {
+        const start = STARTING_BALANCES[kid] || 0;
+        rows.push(['Opening', kid, 'Starting Balance', 'Starting Balance', 'Opening Balance', start.toFixed(2), start.toFixed(2), '']);
+      });
       ledgerDesc.slice().reverse().forEach(tx => {
         const signed = tx.type === 'earn' ? tx.amount : -tx.amount;
         rows.push([tx.date, tx.child, tx.type === 'earn' ? 'Earned' : 'Spent', tx.description, tx.category, signed.toFixed(2), tx.runningBalance.toFixed(2), tx.notes || '']);
       });
+      return rows;
+    }
+
+    function exportLedgerCSV() {
+      const rows = buildLedgerExportRows();
       const csv = rows.map(r => r.map(csvEscape).join(',')).join('\n');
       downloadFile(`kids_money_ledger_${new Date().toISOString().split('T')[0]}.csv`, csv);
       toggleExportMenu(false);
@@ -658,10 +683,10 @@
 
     function exportSummaryCSV() {
       const { stats } = computeLedger();
-      const rows = [['Kid', 'Total Earned', 'Total Spent', 'Current Balance', 'Transaction Count']];
+      const rows = [['Kid', 'Starting Balance', 'Total Earned', 'Total Spent', 'Current Balance', 'Transaction Count']];
       KIDS.forEach(kid => {
-        const s = stats[kid] || { earned: 0, spent: 0, balance: 0, count: 0 };
-        rows.push([kid, s.earned.toFixed(2), s.spent.toFixed(2), s.balance.toFixed(2), s.count]);
+        const s = stats[kid] || { starting: 0, earned: 0, spent: 0, balance: 0, count: 0 };
+        rows.push([kid, s.starting.toFixed(2), s.earned.toFixed(2), s.spent.toFixed(2), s.balance.toFixed(2), s.count]);
       });
       const csv = rows.map(r => r.map(csvEscape).join(',')).join('\n');
       downloadFile(`kids_money_summary_${new Date().toISOString().split('T')[0]}.csv`, csv);
@@ -670,12 +695,7 @@
     }
 
     async function copyForSheets() {
-      const { ledgerDesc } = computeLedger();
-      const rows = [['Date', 'Kid', 'Type', 'Description', 'Category', 'Amount', 'Running Balance', 'Notes']];
-      ledgerDesc.slice().reverse().forEach(tx => {
-        const signed = tx.type === 'earn' ? tx.amount : -tx.amount;
-        rows.push([tx.date, tx.child, tx.type === 'earn' ? 'Earned' : 'Spent', tx.description, tx.category, signed.toFixed(2), tx.runningBalance.toFixed(2), tx.notes || '']);
-      });
+      const rows = buildLedgerExportRows();
       const tsv = rows.map(r => r.join('\t')).join('\n');
       try {
         await navigator.clipboard.writeText(tsv);
